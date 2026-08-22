@@ -21,14 +21,17 @@ def login_view(request):
 
             login(request, user)
 
+            next_url = request.POST.get("next") or request.GET.get("next")
+
+            if next_url:
+                return redirect(next_url)
+
             return redirect("dashboard")
 
-        else:
-
-            messages.error(
-                request,
-                "Invalid Username or Password"
-            )
+        messages.error(
+            request,
+            "Invalid Username or Password"
+        )
 
     return render(
         request,
@@ -44,6 +47,16 @@ def register_view(request):
         email = request.POST.get("email")
         password = request.POST.get("password")
 
+        if not username or not password:
+            messages.error(
+                request,
+                "Username and Password are required."
+            )
+            return render(
+                request,
+                "accounts/register.html"
+            )
+
         if User.objects.filter(username=username).exists():
 
             messages.error(
@@ -51,7 +64,10 @@ def register_view(request):
                 "Username already exists."
             )
 
-            return redirect("register")
+            return render(
+                request,
+                "accounts/register.html"
+            )
 
         User.objects.create_user(
             username=username,

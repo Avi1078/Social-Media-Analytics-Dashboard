@@ -5,7 +5,7 @@ urlpatterns = [
 
     path(
         "",
-        views.analytics_dashboard,
+        views.analytics_page,
         name="analytics"
     ),
 

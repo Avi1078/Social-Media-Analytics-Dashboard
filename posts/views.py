@@ -1,18 +1,17 @@
-
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
 from django.core.paginator import Paginator
 from django.db.models import Q
 from django.contrib.auth.models import User
+from django.contrib.auth.decorators import login_required
 
 from .models import Post, Like, Comment
 from .forms import PostForm, LikeForm, CommentForm
-from django.contrib import messages
 
 
-# ==========================
-# Post List
-# ==========================
+# =========================================================
+# POST LIST
+# =========================================================
 
 def post_list(request):
 
@@ -44,36 +43,35 @@ def post_list(request):
             "search": search,
         }
     )
-# ==========================
-# Add Post
-# ==========================
+
+
+# =========================================================
+# ADD POST
+# =========================================================
 
 def add_post(request):
 
     if request.method == "POST":
 
         form = PostForm(
-
             request.POST,
-
             request.FILES
-
         )
 
         if form.is_valid():
 
             post = form.save(commit=False)
 
-            post.user = User.objects.first()
+            if request.user.is_authenticated:
+                post.user = request.user
+            else:
+                post.user = User.objects.first()
 
             post.save()
 
             messages.success(
-
                 request,
-
                 "Post created successfully."
-
             )
 
             return redirect("post_list")
@@ -83,44 +81,31 @@ def add_post(request):
         form = PostForm()
 
     return render(
-
         request,
-
         "posts/add_post.html",
-
         {
-
             "form": form
-
         }
-
     )
 
 
-# ==========================
-# Edit Post
-# ==========================
+# =========================================================
+# EDIT POST
+# =========================================================
 
 def edit_post(request, pk):
 
     post = get_object_or_404(
-
         Post,
-
         pk=pk
-
     )
 
     if request.method == "POST":
 
         form = PostForm(
-
             request.POST,
-
             request.FILES,
-
             instance=post
-
         )
 
         if form.is_valid():
@@ -128,11 +113,8 @@ def edit_post(request, pk):
             form.save()
 
             messages.success(
-
                 request,
-
                 "Post updated successfully."
-
             )
 
             return redirect("post_list")
@@ -140,83 +122,108 @@ def edit_post(request, pk):
     else:
 
         form = PostForm(
-
             instance=post
-
         )
 
     return render(
-
         request,
-
         "posts/edit_post.html",
-
         {
-
             "form": form
-
         }
-
     )
 
 
-# ==========================
-# Delete Post
-# ==========================
+# =========================================================
+# DELETE POST
+# =========================================================
 
 def delete_post(request, pk):
 
     post = get_object_or_404(
-
         Post,
-
         pk=pk
-
     )
 
     post.delete()
 
     messages.success(
-
         request,
-
         "Post deleted successfully."
-
     )
 
     return redirect("post_list")
 
 
-# ==========================
-# Post Detail
-# ==========================
+# =========================================================
+# POST DETAIL
+# =========================================================
 
 def post_detail(request, pk):
 
     post = get_object_or_404(
-
         Post,
-
         pk=pk
-
     )
 
     return render(
-
         request,
-
         "posts/post_detail.html",
-
         {
-
             "post": post
-
         }
-
     )
-# ==========================
-# LIKE MODULE
-# ==========================
+
+
+# =========================================================
+# LIKE / UNLIKE POST
+# =========================================================
+
+@login_required(login_url="login")
+def like_post(request, post_id):
+
+    post = get_object_or_404(
+        Post,
+        id=post_id
+    )
+
+    like = Like.objects.filter(
+        user=request.user,
+        post=post
+    ).first()
+
+    if like:
+
+        like.delete()
+
+        messages.success(
+            request,
+            "Post unliked successfully."
+        )
+
+    else:
+
+        Like.objects.create(
+            user=request.user,
+            post=post
+        )
+
+        messages.success(
+            request,
+            "Post liked successfully."
+        )
+
+    return redirect(
+        request.META.get(
+            "HTTP_REFERER",
+            "analytics_dashboard"
+        )
+    )
+
+
+# =========================================================
+# LIKE LIST
+# =========================================================
 
 def like_list(request):
 
@@ -235,6 +242,10 @@ def like_list(request):
         context
     )
 
+
+# =========================================================
+# ADD LIKE
+# =========================================================
 
 def add_like(request):
 
@@ -260,11 +271,15 @@ def add_like(request):
     return render(
         request,
         "likes/add_like.html",
-        {"form": form}
+        {
+            "form": form
+        }
     )
-# ==========================
-# Delete Like
-# ==========================
+
+
+# =========================================================
+# DELETE LIKE
+# =========================================================
 
 def delete_like(request, pk):
 
@@ -281,9 +296,11 @@ def delete_like(request, pk):
     )
 
     return redirect("like_list")
-# ==========================
-# COMMENT MODULE
-# ==========================
+
+
+# =========================================================
+# COMMENT LIST
+# =========================================================
 
 def comment_list(request):
 
@@ -302,7 +319,10 @@ def comment_list(request):
             Q(comment__icontains=search)
         )
 
-    paginator = Paginator(comments, 5)
+    paginator = Paginator(
+        comments,
+        5
+    )
 
     page = request.GET.get("page")
 
@@ -316,11 +336,19 @@ def comment_list(request):
             "search": search,
         }
     )
-# ==========================
-# Add Comment
-# ==========================
 
-def add_comment(request):
+
+# =========================================================
+# ADD COMMENT TO POST
+# =========================================================
+
+@login_required(login_url="login")
+def add_comment(request, post_id):
+
+    post = get_object_or_404(
+        Post,
+        id=post_id
+    )
 
     if request.method == "POST":
 
@@ -328,14 +356,24 @@ def add_comment(request):
 
         if form.is_valid():
 
-            form.save()
+            comment = form.save(commit=False)
+
+            comment.post = post
+            comment.user = request.user
+
+            comment.save()
 
             messages.success(
                 request,
-                "Comment Added Successfully!"
+                "Comment added successfully."
             )
 
-            return redirect("comment_list")
+            return redirect(
+                request.META.get(
+                    "HTTP_REFERER",
+                    "post_list"
+                )
+            )
 
     else:
 
@@ -345,13 +383,15 @@ def add_comment(request):
         request,
         "comments/add_comment.html",
         {
-            "form": form
+            "form": form,
+            "post": post
         }
     )
 
-# ==========================
-# Edit Comment
-# ==========================
+
+# =========================================================
+# EDIT COMMENT
+# =========================================================
 
 def edit_comment(request, pk):
 
@@ -392,9 +432,10 @@ def edit_comment(request, pk):
         }
     )
 
-# ==========================
-# Delete Comment
-# ==========================
+
+# =========================================================
+# DELETE COMMENT
+# =========================================================
 
 def delete_comment(request, pk):
 

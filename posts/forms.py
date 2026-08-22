@@ -10,18 +10,14 @@ class PostForm(forms.ModelForm):
 
     class Meta:
         model = Post
+
         fields = [
-            "user",
             "department",
             "caption",
             "image",
         ]
 
         widgets = {
-
-            "user": forms.Select(attrs={
-                "class": "form-select"
-            }),
 
             "department": forms.Select(attrs={
                 "class": "form-select"
@@ -47,6 +43,7 @@ class LikeForm(forms.ModelForm):
 
     class Meta:
         model = Like
+
         fields = [
             "user",
             "post",
@@ -72,9 +69,15 @@ class CommentForm(forms.ModelForm):
 
     class Meta:
         model = Comment
-        fields = ["user", "post", "comment"]
+
+        fields = [
+            "user",
+            "post",
+            "comment"
+        ]
 
         widgets = {
+
             "user": forms.Select(attrs={
                 "class": "form-control"
             }),
